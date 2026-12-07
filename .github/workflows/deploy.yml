@@ -43,3 +43,38 @@ jobs:
           name: devops-demo
           path: dist/
           if-no-files-found: error
+
+  docker:
+    name: Construir y publicar imagen Docker
+    needs: build-and-test
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v6
+
+      - name: Descargar artefacto
+        uses: actions/download-artifact@v7
+        with:
+          name: devops-demo
+          path: dist/
+
+      - name: Autenticarse en GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io \
+            -u "${{ github.actor }}" --password-stdin
+
+      - name: Construir imagen Docker
+        run: |
+          docker build \
+            -t ghcr.io/lanazsalomon/ci-cd-trabajo:${{ github.sha }} .
+
+      - name: Publicar imagen Docker
+        run: |
+          docker push ghcr.io/lanazsalomon/ci-cd-trabajo:${{ github.sha }}
