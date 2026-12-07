@@ -4,7 +4,7 @@ export function useContador() {
   const visitas = ref(0)
 
   function incrementar() {
-    visitas.value = 2
+    visitas.value++
   }
 
   function disminuir() {
