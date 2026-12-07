@@ -19,11 +19,14 @@ jobs:
       - name: Descargar codigo
         uses: actions/checkout@v6
 
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v6
+
       - name: Configurar Node.js
         uses: actions/setup-node@v6
         with:
           node-version: '24'
-          cache: 'npm'
+          cache: 'pnpm'
 
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
@@ -39,3 +42,4 @@ jobs:
         with:
           name: devops-demo
           path: dist/
+          if-no-files-found: error
