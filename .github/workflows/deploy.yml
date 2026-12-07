@@ -1,80 +1,117 @@
 name: Pipeline CI/CD
 
 on:
-  push:
-    branches:
-      - main
+    push:
+        branches:
+            - main
 
-  workflow_dispatch:
+    workflow_dispatch:
 
 permissions:
-  contents: read
+    contents: read
 
 jobs:
-  build-and-test:
-    name: Pruebas y compilacion
-    runs-on: ubuntu-latest
+    build-and-test:
+        name: Pruebas y compilacion
+        runs-on: ubuntu-latest
 
-    steps:
-      - name: Descargar codigo
-        uses: actions/checkout@v6
+        steps:
+            - name: Descargar codigo
+              uses: actions/checkout@v6
 
-      - name: Configurar pnpm
-        uses: pnpm/action-setup@v6
+            - name: Configurar pnpm
+              uses: pnpm/action-setup@v6
 
-      - name: Configurar Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: 'pnpm'
+            - name: Configurar Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version: "24"
+                  cache: "pnpm"
 
-      - name: Instalar dependencias
-        run: pnpm install --frozen-lockfile
+            - name: Instalar dependencias
+              run: pnpm install --frozen-lockfile
 
-      - name: Ejecutar pruebas unitarias
-        run: pnpm test
+            - name: Ejecutar pruebas unitarias
+              run: pnpm test
 
-      - name: Compilar aplicacion
-        run: pnpm build
+            - name: Compilar aplicacion
+              run: pnpm build
 
-      - name: Guardar artefacto
-        uses: actions/upload-artifact@v7
-        with:
-          name: devops-demo
-          path: dist/
-          if-no-files-found: error
+            - name: Guardar artefacto
+              uses: actions/upload-artifact@v7
+              with:
+                  name: devops-demo
+                  path: dist/
+                  if-no-files-found: error
 
-  docker:
-    name: Construir y publicar imagen Docker
-    needs: build-and-test
-    runs-on: ubuntu-latest
+    docker:
+        name: Construir y publicar imagen Docker
+        needs: build-and-test
+        runs-on: ubuntu-latest
 
-    permissions:
-      contents: read
-      packages: write
+        permissions:
+            contents: read
+            packages: write
 
-    steps:
-      - name: Descargar codigo
-        uses: actions/checkout@v6
+        steps:
+            - name: Descargar codigo
+              uses: actions/checkout@v6
 
-      - name: Descargar artefacto
-        uses: actions/download-artifact@v7
-        with:
-          name: devops-demo
-          path: dist/
+            - name: Descargar artefacto
+              uses: actions/download-artifact@v7
+              with:
+                  name: devops-demo
+                  path: dist/
 
-      - name: Autenticarse en GHCR
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "$GHCR_TOKEN" | docker login ghcr.io \
-            -u "${{ github.actor }}" --password-stdin
+            - name: Autenticarse en GHCR
+              env:
+                  GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  echo "$GHCR_TOKEN" | docker login ghcr.io \
+                    -u "${{ github.actor }}" --password-stdin
 
-      - name: Construir imagen Docker
-        run: |
-          docker build \
-            -t ghcr.io/lanazsalomon/ci-cd-trabajo:${{ github.sha }} .
+            - name: Construir imagen Docker
+              run: |
+                  docker build \
+                    -t ghcr.io/lanazsalomon/ci-cd-trabajo:${{ github.sha }} .
 
-      - name: Publicar imagen Docker
-        run: |
-          docker push ghcr.io/lanazsalomon/ci-cd-trabajo:${{ github.sha }}
+            - name: Publicar imagen Docker
+              run: |
+                  docker push ghcr.io/lanazsalomon/ci-cd-trabajo:${{ github.sha }}
+    deploy:
+        name: Despliegue continuo en VPS
+        needs: docker
+        runs-on: ubuntu-latest
+
+        concurrency:
+            group: devops-vps-deployment
+            cancel-in-progress: false
+
+        steps:
+            - name: Configurar conexion SSH
+              env:
+                  SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+                  KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+              run: |
+                  mkdir -p ~/.ssh
+                  chmod 700 ~/.ssh
+
+                  printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+                  chmod 600 ~/.ssh/deploy_key
+
+                  printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+                  chmod 600 ~/.ssh/known_hosts
+
+            - name: Desplegar en la VPS
+              env:
+                  HOST: ${{ secrets.VPS_HOST }}
+                  USER: ${{ secrets.VPS_USER }}
+                  PORT: ${{ secrets.VPS_PORT }}
+              run: |
+                  ssh -i ~/.ssh/deploy_key \
+                    -p "$PORT" \
+                    -o IdentitiesOnly=yes \
+                    -o BatchMode=yes \
+                    -o StrictHostKeyChecking=yes \
+                    "$USER@$HOST" \
+                    "sudo -n /usr/local/bin/deploy-devops-demo $GITHUB_SHA"
