@@ -26,13 +26,13 @@ jobs:
           cache: 'npm'
 
       - name: Instalar dependencias
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Ejecutar pruebas unitarias
-        run: npm run test
+        run: pnpm test
 
       - name: Compilar aplicacion
-        run: npm run build
+        run: pnpm build
 
       - name: Guardar artefacto
         uses: actions/upload-artifact@v7
