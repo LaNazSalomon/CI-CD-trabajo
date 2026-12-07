@@ -16,7 +16,7 @@ const { visitas, incrementar, disminuir, reiniciar } = useContador()
 
     <section class="contador" aria-labelledby="titulo">
       <h1 id="titulo">Contador de visitas</h1>
-      <p>Demostración de despliegue continuo</p>
+      <p>Demostración de despliegue continuo Funcionando (Me pase de tiempo xddd)</p>
 
       <output aria-label="Visitas">{{ visitas }}</output>
 
@@ -34,7 +34,7 @@ const { visitas, incrementar, disminuir, reiniciar } = useContador()
     <dl class="datos">
       <div>
         <dt>Versión</dt>
-        <dd>1.0.0</dd>
+        <dd>2.0.0</dd>
       </div>
       <div>
         <dt>Servidor</dt>
